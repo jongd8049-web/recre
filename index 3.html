@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Récré, mini-jeux</title>
+<meta name="claude:search" content="Un portail de mini-jeux en français : taupes à toucher, réflexes, nombre mystère et pierre-feuille-ciseaux. On choisit un jeu dans une grille colorée avec recherche et catégories.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#00b8d9;--card:#fff;--ink:#0a2540;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#082c45;--card:#12466b;--ink:#eefaff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#082c45;--card:#12466b;--ink:#eefaff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px Fredoka,system-ui,sans-serif;text-align:center}
+main{max-width:440px;margin:auto;padding:16px}
+h1{font-size:40px;margin:0 0 12px}
+button,input{font:500 17px Fredoka,system-ui,sans-serif;color:var(--ink);background:var(--card);border:0;border-radius:14px;padding:12px;margin:3px}
+button{cursor:pointer}button[aria-pressed="true"]{outline:3px solid var(--ink)}
+input{width:100%;margin:0 0 6px}
+select{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:12px;padding:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.grid button{margin:0;aspect-ratio:1;font-weight:700}
+.grid span{display:block;font-size:56px}
+.holes{display:grid;grid-template-columns:repeat(3,1fr)}
+.holes button{aspect-ratio:1;font-size:40px}
+#stage{background:var(--card);border-radius:20px;padding:12px;margin-top:8px}
+#stage button{background:var(--bg)}
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2844705005102847" crossorigin="anonymous"></script>
+</head>
+<body>
+<main>
+<h1>Récré</h1>
+<section id="home"><input id="q" type="search" placeholder="Chercher un jeu" aria-label="Chercher un jeu"><div id="cats"></div><div class="grid" id="list"></div>
+<h2>Réglages</h2>
+<p>Niveau <select id="level"><option value="1.4">Facile<option value="1" selected>Normal<option value="0.7">Difficile</select></p>
+<p>Couleurs <select id="theme"><option value="">Lagon<option value="#ffd6e7,#fff,#4a0d2e">Bonbon<option value="#bfe8c4,#fff,#10351f">Forêt<option value="#1d1445,#35286e,#fff">Nuit</select></p>
+<p><button id="mute">Son : oui</button><button id="music">Musique : non</button></p>
+<h2>Mon profil</h2><input id="pseudo" maxlength="20" placeholder="Votre pseudo" aria-label="Pseudo"><p id="stats"></p><button id="share">Partager le jeu</button><p><a href="confidentialite.html" style="color:inherit">Confidentialité et contact</a></p></section>
+<section id="play" hidden><button id="back">Retour aux jeux</button><h2 id="name"></h2><p id="info" aria-live="polite"></p><div id="stage"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),stage=$('#stage'),say=t=>{$('#info').textContent=t;if(/Gagné|Trouvé|Fini/.test(t))jingle()};
+let timers=[],cat='Tous';
+const later=(f,ms)=>timers.push(setTimeout(f,ms*$('#level').value));
+let audio,sound=true,loop,step=0,prof={pseudo:'',played:0,theme:''};
+try{Object.assign(prof,JSON.parse(localStorage.getItem('recre')))}catch(e){}
+function save(){try{localStorage.setItem('recre',JSON.stringify(prof))}catch(e){}$('#stats').textContent='Parties lancées : '+prof.played}
+function tone(f,d=.12,v=.07,at=0){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function jingle(){if(sound)[523,659,784,1047].forEach((f,i)=>tone(f,.15,.08,i*.1))}
+function note(){if(document.hidden)return;const m=[659,0,784,880,784,0,659,523,587,0,698,880,784,0,0,0],i=step++%16;if(m[i])tone(m[i],.35,.04);tone([131,110,87,98][i>>2]*(i%2?2:1),.2,.08)}
+document.addEventListener('click',e=>{if(sound&&e.target.closest('button'))tone(440,.07)});
+function theme(){const c=prof.theme.split(',');['--bg','--card','--ink'].forEach((k,i)=>prof.theme?document.documentElement.style.setProperty(k,c[i]):document.documentElement.style.removeProperty(k))}
+$('#theme').value=prof.theme;$('#theme').onchange=e=>{prof.theme=e.target.value;theme();save()};
+$('#pseudo').value=prof.pseudo;$('#pseudo').oninput=e=>{prof.pseudo=e.target.value;save()};
+$('#mute').onclick=()=>{sound=!sound;$('#mute').textContent='Son : '+(sound?'oui':'non')};
+$('#music').onclick=()=>{if(loop){clearInterval(loop);loop=null}else loop=setInterval(note,220);$('#music').textContent='Musique : '+(loop?'oui':'non')};
+$('#share').onclick=async()=>{const url=location.href.split('#')[0],text=(prof.pseudo||'Un ami')+' t’invite à jouer sur Récré';try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(text+' '+url);$('#share').textContent='Lien copié'}}catch(e){}};
+$('#list').addEventListener('click',e=>{if(e.target.closest('button')){prof.played++;save()}});
+theme();save();
+const btn=(t,f,p=stage)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;p.append(b);return b};
+const games=[
+['Tape-taupe','🐹','Action',()=>{
+  let score=0,left=20,mole=-1;const box=document.createElement('div');box.className='holes';stage.append(box);
+  const h=[...Array(9)].map((_,i)=>btn('',()=>{if(i===mole){score++;h[i].textContent='';mole=-1;say('Score : '+score)}},box));
+  say('Touchez la taupe !');
+  const tick=()=>{h.forEach(b=>b.textContent='');if(!left--){mole=-1;return say('Fini ! Score : '+score+'/20')}mole=Math.random()*9|0;h[mole].textContent='🐹';later(tick,800)};later(tick,800)}],
+['Réflexe','⚡','Action',()=>{
+  let start=0,wait=false;say('Touchez le bouton, puis attendez « Maintenant ».');
+  const b=btn('Commencer',()=>{
+    if(start){say(Math.round(performance.now()-start)+' ms');start=0;b.textContent='Recommencer'}
+    else if(wait){timers.forEach(clearTimeout);wait=false;say('Trop tôt !');b.textContent='Recommencer'}
+    else{wait=true;say('Attendez…');b.textContent='Toucher';later(()=>{wait=false;start=performance.now();say('Maintenant !')},1000+Math.random()*3000)}})}],
+['Nombre mystère','🔮','Réflexion',()=>{
+  const n=1+(Math.random()*100|0);let tries=0;say('Devinez un nombre entre 1 et 100.');
+  const i=document.createElement('input');i.type='number';i.setAttribute('aria-label','Votre nombre');stage.append(i);
+  btn('Valider',()=>{const v=+i.value;if(!v)return;tries++;say(v===n?`Trouvé en ${tries} essais !`:v<n?v+' : c’est plus grand':v+' : c’est plus petit');i.value=''})}],
+['Pierre, feuille, ciseaux','✂️','Réflexion',()=>{
+  let me=0,cpu=0;const c=['✊','✋','✌️'];say('Choisissez.');
+  c.forEach((e,i)=>btn(e,()=>{const o=Math.random()*3|0,r=(i-o+3)%3;if(r===1)me++;if(r===2)cpu++;say(`${e} contre ${c[o]}. ${['Égalité','Gagné','Perdu'][r]}. Vous ${me}, ordinateur ${cpu}.`)}))}]];
+games.push(
+['Course','🏎️','Action',()=>{
+  let car=1,rocks=[],score=0,n=0,over=false;const road=document.createElement('div');road.style.cssText='font-size:30px;line-height:1.4;white-space:pre';stage.append(road);
+  const draw=()=>road.textContent=[0,1,2,3,4,5].map(y=>[0,1,2].map(x=>rocks.some(r=>r[0]===x&&r[1]===y)?'🪨':y===5&&x===car?'🏎️':'⬜').join(' ')).join('\n');
+  const move=d=>{if(over)return;car=Math.max(0,Math.min(2,car+d));check();draw()};
+  const check=()=>{if(rocks.some(r=>r[1]===5&&r[0]===car)){over=true;say('Accident ! Score : '+score)}};
+  btn('◀ Gauche',()=>move(-1));btn('Droite ▶',()=>move(1));say('Évitez les rochers.');draw();
+  const tick=()=>{if(over)return;rocks.forEach(r=>r[1]++);score+=rocks.filter(r=>r[1]===6).length;rocks=rocks.filter(r=>r[1]<6);if(n++%3===0)rocks.push([Math.random()*3|0,0]);check();draw();if(!over){say('Score : '+score);later(tick,450)}};later(tick,800)}],
+['Puzzle','🧩','Réflexion',()=>{
+  const g=[1,2,3,4,5,6,7,8,0];let moves=0,done=false;const box=document.createElement('div');box.className='holes';stage.append(box);
+  const near=(a,b)=>Math.abs(a%3-b%3)+Math.abs((a/3|0)-(b/3|0))===1;
+  const swap=i=>{const z=g.indexOf(0);if(!near(i,z))return false;g[z]=g[i];g[i]=0;return true};
+  const solved=()=>g.every((v,i)=>v===(i+1)%9);
+  while(solved())for(let k=0;k<100;k++)swap(Math.random()*9|0);
+  const cells=g.map((_,i)=>btn('',()=>{if(done||!swap(i))return;moves++;draw();done=solved();say(done?`Gagné en ${moves} coups !`:'Coups : '+moves)},box));
+  const draw=()=>cells.forEach((b,i)=>b.textContent=g[i]||'');draw();say('Remettez les chiffres de 1 à 8 dans l’ordre.')}],
+['Tir sur cibles','🎯','Action',()=>{
+  let score=0,left=25;const field=document.createElement('div');field.style.cssText='position:relative;height:300px';stage.append(field);
+  const t=btn('🎯',()=>{if(left<0)return;score++;say('Score : '+score);place()},field);t.style.cssText='position:absolute;font-size:36px;margin:0';
+  const place=()=>{t.style.left=Math.random()*75+'%';t.style.top=Math.random()*75+'%'};place();say('Touchez les cibles !');
+  const tick=()=>{if(--left<0){t.remove();return say('Fini ! Score : '+score)}place();later(tick,900)};later(tick,900)}]);
+games.push(
+['Memory','🃏','Réflexion',()=>{
+  const d=[...'🍓🚀🐸🎸🌵🐙'];const deck=[...d,...d].sort(()=>Math.random()-.5);let open=[],found=0;
+  const box=document.createElement('div');box.className='holes';stage.append(box);say('Trouvez les 6 paires.');
+  deck.forEach(v=>{const b=btn('?',()=>{if(open.length>1||b.textContent!=='?')return;b.textContent=v;open.push(b);if(open.length<2)return;if(open[0].textContent===open[1].textContent){open=[];say(++found===6?'Gagné !':'Paires : '+found)}else later(()=>{open.forEach(c=>c.textContent='?');open=[]},800)},box)})}],
+['Morpion à deux','❌','Réflexion',()=>{
+  const g=Array(9).fill('');let p='X',over=false;const box=document.createElement('div');box.className='holes';stage.append(box);say('Au tour de X.');
+  g.forEach((_,i)=>{const b=btn('',()=>{if(over||g[i])return;g[i]=b.textContent=p;over=['012','345','678','036','147','258','048','246'].some(l=>[...l].every(k=>g[k]===p));if(over)return say('Gagné : '+p+' !');if(g.every(v=>v))return say('Égalité.');p=p==='X'?'O':'X';say('Au tour de '+p+'.')},box)})}]);
+function home(){
+  timers.forEach(clearTimeout);timers=[];$('#play').hidden=true;$('#home').hidden=false;
+  $('#cats').replaceChildren();['Tous','Action','Réflexion'].forEach(c=>btn(c,()=>{cat=c;home()},$('#cats')).setAttribute('aria-pressed',c===cat));
+  const list=$('#list');list.replaceChildren();
+  games.filter(g=>(cat==='Tous'||g[2]===cat)&&g[0].toLowerCase().includes($('#q').value.toLowerCase())).forEach(g=>{
+    const b=btn('',()=>{$('#home').hidden=true;$('#play').hidden=false;$('#name').textContent=g[0];stage.replaceChildren();g[3]()},list);
+    const s=document.createElement('span');s.textContent=g[1];b.append(s,g[0])});
+  if(!list.children.length)list.textContent='Aucun jeu trouvé.';
+}
+$('#q').oninput=home;$('#back').onclick=home;home();
+</script>
+</body>
+</html>

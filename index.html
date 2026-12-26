@@ -17,6 +17,7 @@ h1{font-size:40px;margin:0 0 12px}
 button,input{font:500 17px Fredoka,system-ui,sans-serif;color:var(--ink);background:var(--card);border:0;border-radius:14px;padding:12px;margin:3px}
 button{cursor:pointer}button[aria-pressed="true"]{outline:3px solid var(--ink)}
 input{width:100%;margin:0 0 6px}
+select{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:12px;padding:8px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .grid button{margin:0;aspect-ratio:1;font-weight:700}
 .grid span{display:block;font-size:56px}
@@ -29,13 +30,33 @@ input{width:100%;margin:0 0 6px}
 <body>
 <main>
 <h1>Récré</h1>
-<section id="home"><input id="q" type="search" placeholder="Chercher un jeu" aria-label="Chercher un jeu"><div id="cats"></div><div class="grid" id="list"></div></section>
+<section id="home"><input id="q" type="search" placeholder="Chercher un jeu" aria-label="Chercher un jeu"><div id="cats"></div><div class="grid" id="list"></div>
+<h2>Réglages</h2>
+<p>Niveau <select id="level"><option value="1.4">Facile<option value="1" selected>Normal<option value="0.7">Difficile</select></p>
+<p>Couleurs <select id="theme"><option value="">Lagon<option value="#ffd6e7,#fff,#4a0d2e">Bonbon<option value="#bfe8c4,#fff,#10351f">Forêt<option value="#1d1445,#35286e,#fff">Nuit</select></p>
+<p><button id="mute">Son : oui</button><button id="music">Musique : non</button></p>
+<h2>Mon profil</h2><input id="pseudo" maxlength="20" placeholder="Votre pseudo" aria-label="Pseudo"><p id="stats"></p><button id="share">Partager le jeu</button></section>
 <section id="play" hidden><button id="back">Retour aux jeux</button><h2 id="name"></h2><p id="info" aria-live="polite"></p><div id="stage"></div></section>
 </main>
 <script>
-const $=s=>document.querySelector(s),stage=$('#stage'),say=t=>$('#info').textContent=t;
+const $=s=>document.querySelector(s),stage=$('#stage'),say=t=>{$('#info').textContent=t;if(/Gagné|Trouvé|Fini/.test(t))jingle()};
 let timers=[],cat='Tous';
-const later=(f,ms)=>timers.push(setTimeout(f,ms));
+const later=(f,ms)=>timers.push(setTimeout(f,ms*$('#level').value));
+let audio,sound=true,loop,step=0,prof={pseudo:'',played:0,theme:''};
+try{Object.assign(prof,JSON.parse(localStorage.getItem('recre')))}catch(e){}
+function save(){try{localStorage.setItem('recre',JSON.stringify(prof))}catch(e){}$('#stats').textContent='Parties lancées : '+prof.played}
+function tone(f,d=.12,v=.07,at=0){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function jingle(){if(sound)[523,659,784,1047].forEach((f,i)=>tone(f,.15,.08,i*.1))}
+function note(){if(document.hidden)return;const m=[659,0,784,880,784,0,659,523,587,0,698,880,784,0,0,0],i=step++%16;if(m[i])tone(m[i],.35,.04);tone([131,110,87,98][i>>2]*(i%2?2:1),.2,.08)}
+document.addEventListener('click',e=>{if(sound&&e.target.closest('button'))tone(440,.07)});
+function theme(){const c=prof.theme.split(',');['--bg','--card','--ink'].forEach((k,i)=>prof.theme?document.documentElement.style.setProperty(k,c[i]):document.documentElement.style.removeProperty(k))}
+$('#theme').value=prof.theme;$('#theme').onchange=e=>{prof.theme=e.target.value;theme();save()};
+$('#pseudo').value=prof.pseudo;$('#pseudo').oninput=e=>{prof.pseudo=e.target.value;save()};
+$('#mute').onclick=()=>{sound=!sound;$('#mute').textContent='Son : '+(sound?'oui':'non')};
+$('#music').onclick=()=>{if(loop){clearInterval(loop);loop=null}else loop=setInterval(note,220);$('#music').textContent='Musique : '+(loop?'oui':'non')};
+$('#share').onclick=async()=>{const url=location.href.split('#')[0],text=(prof.pseudo||'Un ami')+' t’invite à jouer sur Récré';try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(text+' '+url);$('#share').textContent='Lien copié'}}catch(e){}};
+$('#list').addEventListener('click',e=>{if(e.target.closest('button')){prof.played++;save()}});
+theme();save();
 const btn=(t,f,p=stage)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;p.append(b);return b};
 const games=[
 ['Tape-taupe','🐹','Action',()=>{
@@ -77,6 +98,14 @@ games.push(
   const t=btn('🎯',()=>{if(left<0)return;score++;say('Score : '+score);place()},field);t.style.cssText='position:absolute;font-size:36px;margin:0';
   const place=()=>{t.style.left=Math.random()*75+'%';t.style.top=Math.random()*75+'%'};place();say('Touchez les cibles !');
   const tick=()=>{if(--left<0){t.remove();return say('Fini ! Score : '+score)}place();later(tick,900)};later(tick,900)}]);
+games.push(
+['Memory','🃏','Réflexion',()=>{
+  const d=[...'🍓🚀🐸🎸🌵🐙'];const deck=[...d,...d].sort(()=>Math.random()-.5);let open=[],found=0;
+  const box=document.createElement('div');box.className='holes';stage.append(box);say('Trouvez les 6 paires.');
+  deck.forEach(v=>{const b=btn('?',()=>{if(open.length>1||b.textContent!=='?')return;b.textContent=v;open.push(b);if(open.length<2)return;if(open[0].textContent===open[1].textContent){open=[];say(++found===6?'Gagné !':'Paires : '+found)}else later(()=>{open.forEach(c=>c.textContent='?');open=[]},800)},box)})}],
+['Morpion à deux','❌','Réflexion',()=>{
+  const g=Array(9).fill('');let p='X',over=false;const box=document.createElement('div');box.className='holes';stage.append(box);say('Au tour de X.');
+  g.forEach((_,i)=>{const b=btn('',()=>{if(over||g[i])return;g[i]=b.textContent=p;over=['012','345','678','036','147','258','048','246'].some(l=>[...l].every(k=>g[k]===p));if(over)return say('Gagné : '+p+' !');if(g.every(v=>v))return say('Égalité.');p=p==='X'?'O':'X';say('Au tour de '+p+'.')},box)})}]);
 function home(){
   timers.forEach(clearTimeout);timers=[];$('#play').hidden=true;$('#home').hidden=false;
   $('#cats').replaceChildren();['Tous','Action','Réflexion'].forEach(c=>btn(c,()=>{cat=c;home()},$('#cats')).setAttribute('aria-pressed',c===cat));
